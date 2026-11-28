@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111310" />
+  <title>Playroom — Tic-Tac-Toe & Chess</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111310;
+      --panel: #1a1d19;
+      --panel-light: #222620;
+      --border: #30362e;
+      --text: #f0f2ec;
+      --muted: #9da497;
+      --accent: #c4f06a;
+      --accent-dark: #91bb42;
+      --light-square: #e8e5d8;
+      --dark-square: #749064;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 50% -20%, #283022 0, transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: "DM Sans", sans-serif;
+    }
+
+    button { font: inherit; }
+
+    .shell {
+      width: min(100% - 40px, 1000px);
+      margin: 0 auto;
+      padding: 48px 0 56px;
+    }
+
+    header { text-align: center; margin-bottom: 32px; }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 10px 0 8px;
+      font: 600 clamp(36px, 7vw, 58px)/1.05 "Space Grotesk", sans-serif;
+      letter-spacing: -.055em;
+    }
+
+    header p { margin: 0; color: var(--muted); font-size: 15px; }
+
+    .game-panel {
+      width: min(100%, 700px);
+      margin: auto;
+      padding: 24px;
+      background: rgba(26, 29, 25, .94);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      box-shadow: 0 24px 80px #0005;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      width: fit-content;
+      margin: 0 auto 24px;
+      padding: 5px;
+      background: #111310;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .tab {
+      padding: 10px 18px;
+      color: var(--muted);
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: .2s ease;
+    }
+
+    .tab:hover { color: var(--text); }
+    .tab.active { color: #14170f; background: var(--accent); }
+
+    .game-view { display: none; }
+    .game-view.active { display: block; }
+
+    .game-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .game-title {
+      margin: 0;
+      font: 600 20px "Space Grotesk", sans-serif;
+      letter-spacing: -.03em;
+    }
+
+    .status {
+      color: var(--muted);
+      font-size: 14px;
+      text-align: right;
+    }
+
+    .status strong { color: var(--text); font-weight: 600; }
+
+    .board-wrap { width: min(100%, 440px); margin: 0 auto; }
+
+    .ttt-board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      color: var(--accent);
+      cursor: pointer;
+      font: 600 clamp(48px, 13vw, 90px)/1 "Space Grotesk", sans-serif;
+      transition: background .18s, transform .18s, border-color .18s;
+    }
+
+    .cell:hover:empty { background: #2b3128; border-color: #66734f; }
+    .cell:active { transform: scale(.97); }
+    .cell.o { color: #a7c7ff; }
+    .cell.winner { background: #38452b; border-color: var(--accent); }
+
+    .chess-board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      aspect-ratio: 1;
+      overflow: hidden;
+      border: 5px solid #252a22;
+      border-radius: 12px;
+      box-shadow: 0 10px 30px #0004;
+    }
+
+    .square {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      cursor: pointer;
+      font-family: "DM Sans", sans-serif;
+      font-size: clamp(24px, 7.5vw, 54px);
+      line-height: 1;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .square.light { background: var(--light-square); }
+    .square.dark { background: var(--dark-square); }
+    .square.selected { background: #c4d66c; }
+    .square.last-move.light { background: #d3d99a; }
+    .square.last-move.dark { background: #a7b86d; }
+
+    .square.legal::after {
+      content: "";
+      position: absolute;
+      width: 25%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #29352466;
+    }
+
+    .square.legal.has-piece::after {
+      width: 84%;
+      background: transparent;
+      border: 5px solid #29352466;
+    }
+
+    .square .piece {
+      z-index: 1;
+      filter: drop-shadow(0 1px 1px #0004);
+    }
+
+    .piece.white { color: #fffdf3; text-shadow: 0 1px 2px #172015, 0 0 2px #172015; }
+    .piece.black { color: #263126; text-shadow: 0 1px 1px #f4f0df66; }
+
+    .coordinate {
+      position: absolute;
+      z-index: 2;
+      bottom: 3px;
+      left: 4px;
+      font-size: clamp(8px, 1.8vw, 11px);
+      font-weight: 700;
+      line-height: 1;
+      opacity: .7;
+    }
+
+    .light .coordinate { color: #58704f; }
+    .dark .coordinate { color: #f0f0d7; }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .control-btn {
+      padding: 10px 16px;
+      color: var(--text);
+      background: var(--panel-light);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      transition: .18s ease;
+    }
+
+    .control-btn:hover { background: #30372d; border-color: #4a5542; }
+    .control-btn.primary { color: #14170f; background: var(--accent); border-color: var(--accent); }
+    .control-btn.primary:hover { background: #d2f98b; }
+
+    .hint {
+      margin: 14px 0 0;
+      color: #81887c;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    footer {
+      margin-top: 22px;
+      color: #747b70;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    @media (max-width: 520px) {
+      .shell { width: min(100% - 24px, 1000px); padding-top: 32px; }
+      .game-panel { padding: 16px; border-radius: 18px; }
+      .game-top { align-items: flex-start; }
+      .game-title { font-size: 18px; }
+      .status { max-width: 58%; font-size: 12px; }
+      .tabs { margin-bottom: 20px; }
+      .tab { padding: 9px 14px; }
+      .ttt-board { gap: 7px; }
+      .cell { border-radius: 12px; }
+      .chess-board { border-width: 3px; border-radius: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="eyebrow">A little friendly competition</div>
+      <h1>Playroom<span style="color:var(--accent)">.</span></h1>
+      <p>Two classics. One board. Your move.</p>
+    </header>
+
+    <section class="game-panel" aria-label="Game room">
+      <nav class="tabs" aria-label="Choose a game">
+        <button class="tab active" data-game="tic">Tic-Tac-Toe</button>
+        <button class="tab" data-game="chess">Chess</button>
+      </nav>
+
+      <section id="tic-view" class="game-view active" aria-label="Tic-Tac-Toe">
+        <div class="game-top">
+          <h2 class="game-title">Tic-Tac-Toe</h2>
+          <div class="status" id="tic-status" aria-live="polite"></div>
+        </div>
+        <div class="board-wrap">
+          <div class="ttt-board" id="tic-board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+        </div>
+        <div class="controls">
+          <button class="control-btn primary" id="tic-reset">New game</button>
+        </div>
+        <p class="hint">Take turns getting three in a row.</p>
+      </section>
+
+      <section id="chess-view" class="game-view" aria-label="Chess">
+        <div class="game-top">
+          <h2 class="game-title">Chess</h2>
+          <div class="status" id="chess-status" aria-live="polite"></div>
+        </div>
+        <div class="board-wrap">
+          <div class="chess-board" id="chess-board" role="grid" aria-label="Chess board"></div>
+        </div>
+        <div class="controls">
+          <button class="control-btn" id="chess-undo">Undo move</button>
+          <button class="control-btn primary" id="chess-reset">New game</button>
+        </div>
+        <p class="hint">Select a piece, then a highlighted square. Promotions become queens.</p>
+      </section>
+    </section>
+
+    <footer>Made for your next coffee break.</footer>
+  </main>
+
+  <script>
+    // Tic-Tac-Toe
+    const ticBoard = document.getElementById("tic-board");
+    const ticStatus = document.getElementById("tic-status");
+    let ticCells = Array(9).fill("");
+    let ticTurn = "X";
+    let ticOver = false;
+
+    const winningLines = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    function renderTic() {
+      ticBoard.innerHTML = "";
+      ticCells.forEach((value, index) => {
+        const cell = document.createElement("button");
+        cell.className = "cell" + (value === "O" ? " o" : "");
+        cell.type = "button";
+        cell.setAttribute("role", "gridcell");
+        cell.setAttribute("aria-label", `Square ${index + 1}${value ? `, ${value}` : ", empty"}`);
+        cell.textContent = value;
+        cell.addEventListener("click", () => playTic(index));
+        ticBoard.appendChild(cell);
+      });
+    }
+
+    function playTic(index) {
+      if (ticOver || ticCells[index]) return;
+      ticCells[index] = ticTurn;
+
+      const winningLine = winningLines.find(line => line.every(i => ticCells[i] === ticTurn));
+      renderTic();
+
+      if (winningLine) {
+        ticOver = true;
+        ticStatus.innerHTML = `<strong>${ticTurn} wins!</strong>`;
+        winningLine.forEach(i => ticBoard.children[i].classList.add("winner"));
+      } else if (ticCells.every(Boolean)) {
+        ticOver = true;
+        ticStatus.innerHTML = "<strong>It's a draw.</strong>";
+      } else {
+        ticTurn = ticTurn === "X" ? "O" : "X";
+        ticStatus.innerHTML = `<strong>${ticTurn}</strong>'s turn`;
+      }
+    }
+
+    function resetTic() {
+      ticCells = Array(9).fill("");
+      ticTurn = "X";
+      ticOver = false;
+      ticStatus.innerHTML = "<strong>X</strong>'s turn";
+      renderTic();
+    }
+
+    document.getElementById("tic-reset").addEventListener("click", resetTic);
+    resetTic();
+
+    // Game selector
+    document.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
+        document.querySelectorAll(".game-view").forEach(view => view.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(`${tab.dataset.game}-view`).classList.add("active");
+      });
+    });
+
+    // Chess (legal move validation provided by Chess.js)
+    const chessBoard = document.getElementById("chess-board");
+    const chessStatus = document.getElementById("chess-status");
+    const files = "abcdefgh";
+    const symbols = {
+      wk: "♔", wq: "♕", wr: "♖", wb: "♗", wn: "♘", wp: "♙",
+      bk: "♚", bq: "♛", br: "♜", bb: "♝", bn: "♞", bp: "♟"
+    };
+
+    let chessGame = null;
+    let selectedSquare = null;
+    let legalMoves = [];
+    let lastMove = null;
+
+    function chessMessage() {
+      if (!chessGame) return "Chess couldn't load. Check your internet connection.";
+      if (chessGame.game_over()) {
+        if (chessGame.in_checkmate()) {
+          return `<strong>${chessGame.turn() === "w" ? "Black" : "White"} wins by checkmate.</strong>`;
+        }
+        if (chessGame.in_draw()) return "<strong>Draw.</strong>";
+        return "<strong>Game over.</strong>";
+      }
+      const player = chessGame.turn() === "w" ? "White" : "Black";
+      return chessGame.in_check()
+        ? `<strong>${player} to move — check!</strong>`
+        : `<strong>${player}</strong> to move`;
+    }
+
+    function renderChess() {
+      if (!chessGame) {
+        chessStatus.textContent = chessMessage();
+        return;
+      }
+
+      chessBoard.innerHTML = "";
+      const board = chessGame.board();
+
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 8; col++) {
+          const squareName = files[col] + (8 - row);
+          const piece = board[row][col];
+          const square = document.createElement("button");
+          const isLight = (row + col) % 2 === 0;
+          square.type = "button";
+          square.className = `square ${isLight ? "light" : "dark"}`;
+          square.setAttribute("role", "gridcell");
+          square.setAttribute("aria-label", `${squareName}${piece ? `, ${piece.color === "w" ? "white" : "black"} ${piece.type}` : ""}`);
+
+          if (selectedSquare === squareName) square.classList.add("selected");
+          if (lastMove && (lastMove.from === squareName || lastMove.to === squareName)) {
+            square.classList.add("last-move");
+          }
+          if (legalMoves.some(move => move.to === squareName)) {
+            square.classList.add("legal");
+            if (piece) square.classList.add("has-piece");
+          }
+
+          if (piece) {
+            const pieceSpan = document.createElement("span");
+            pieceSpan.className = `piece ${piece.color === "w" ? "white" : "black"}`;
+            pieceSpan.textContent = symbols[piece.color + piece.type];
+            square.appendChild(pieceSpan);
+          }
+
+          if (col === 0 || row === 7) {
+            const coordinate = document.createElement("span");
+            coordinate.className = "coordinate";
+            coordinate.textContent = col === 0 ? (8 - row) : files[col];
+            square.appendChild(coordinate);
+          }
+
+          square.addEventListener("click", () => clickChessSquare(squareName));
+          chessBoard.appendChild(square);
+        }
+      }
+
+      chessStatus.innerHTML = chessMessage();
+    }
+
+    function clickChessSquare(square) {
+      if (!chessGame || chessGame.game_over()) return;
+
+      if (selectedSquare && legalMoves.some(move => move.to === square)) {
+        const result = chessGame.move({ from: selectedSquare, to: square, promotion: "q" });
+        if (result) {
+          lastMove = { from: result.from, to: result.to };
+          selectedSquare = null;
+          legalMoves = [];
+          renderChess();
+          return;
+        }
+      }
+
+      const piece = chessGame.get(square);
+      if (piece && piece.color === chessGame.turn()) {
+        selectedSquare = square;
+        legalMoves = chessGame.moves({ square, verbose: true });
+      } else {
+        selectedSquare = null;
+        legalMoves = [];
+      }
+      renderChess();
+    }
+
+    function resetChess() {
+      if (typeof Chess === "undefined") {
+        chessGame = null;
+        renderChess();
+        return;
+      }
+      chessGame = new Chess();
+      selectedSquare = null;
+      legalMoves = [];
+      lastMove = null;
+      renderChess();
+    }
+
+    document.getElementById("chess-reset").addEventListener("click", resetChess);
+    document.getElementById("chess-undo").addEventListener("click", () => {
+      if (!chessGame) return;
+      chessGame.undo();
+      selectedSquare = null;
+      legalMoves = [];
+      const previousMove = chessGame.history({ verbose: true }).slice(-1)[0];
+      lastMove = previousMove ? { from: previousMove.from, to: previousMove.to } : null;
+      renderChess();
+    });
+
+    resetChess();
+  </script>
+</body>
+</html>
